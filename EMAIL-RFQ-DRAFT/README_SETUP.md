@@ -1,117 +1,208 @@
-# Outlook Email Activity Report (standalone)
+ RFQ Email Automation System
 
-This app is separate from your existing RFQ draft automation. It does not create, edit, or send RFQ emails.
+A Python-based automation solution that streamlines Request for Quotation (RFQ) distribution by integrating Microsoft Outlook Desktop with Google Sheets.
 
-## What it does
-- Provides a Windows desktop window with a calendar date picker and Search button.
-- Scans folders recursively in all stores attached to the current Outlook profile, including accessible PST/archive stores.
-- Counts received and sent email messages for the selected local Outlook date.
-- Appends a row to a Google Sheets worksheet for each search.
+The application retrieves RFQ records from Google Sheets, identifies manufacturers and their associated suppliers, dynamically generates customized RFQ emails using HTML templates, and distributes quotation requests through Outlook.
 
-## Important security note
-A Google service-account private key was previously pasted into chat. Treat that key as compromised: revoke/delete that key in Google Cloud Console and create a replacement only if needed. Never paste the replacement key into chat or commit it to source control. Keep the JSON file on your own computer and restrict access to it.
+It also tracks email processing statuses, identifies failed deliveries, and provides automated error handling for Outlook connectivity and email creation.
 
-## Requirements
-- Windows
-- Classic Outlook desktop installed and configured with the intended account and archives
-- Python 3.10+ recommended
-- Google Cloud project with Google Sheets API enabled
-- Google service-account JSON key
-- Destination Google spreadsheet
+ Features
 
-> The new Outlook for Windows may not expose the classic COM interface required by `pywin32`. Use classic Outlook desktop for this version.
+- **Outlook Desktop Integration:** Connects to an existing Outlook instance or launches Outlook automatically.
+- **Robust COM Initialization:** Handles Outlook COM initialization, connection retries, and connection errors.
+- **Google Sheets Integration:** Retrieves RFQ records and supplier information directly from Google Sheets.
+- **Manufacturer Mapping:** Identifies manufacturers, CAGE codes, part numbers, and associated supplier groups.
+- **Supplier Email Extraction:** Extracts valid email addresses from supplier information using regular expressions.
+- **Dynamic RFQ Generation:** Generates customized HTML-based RFQ emails using solicitation details and manufacturer information.
+- **Automated Email Distribution:** Sends individual RFQ emails to associated suppliers through Outlook Desktop.
+- **Custom Email Templates:** Generates structured quotation requests containing item descriptions, NSN numbers, quantities, delivery requirements, and quotation instructions.
+- **Dynamic Subject Generation:** Creates supplier-specific email subjects using solicitation numbers, closing dates, and supplier identifiers.
+- **Recipient Validation:** Normalizes email addresses and resolves recipients to improve compatibility with Outlook.
+- **Status Tracking:** Updates Google Sheets with RFQ processing statuses.
+- **Failure Tracking:** Records supplier email addresses associated with failed email creation.
+- **Error Handling:** Implements retry mechanisms for Outlook connections and email creation.
 
-## Setup
+ Tech Stack
 
-### 1. Create a folder
-For example:
-`C:\Automations\OutlookEmailActivity\`
+| Technology | Purpose |
+|---|---|
+| Python | Core application |
+| Microsoft Outlook | Automated email distribution |
+| Outlook COM (pywin32) | Outlook application integration |
+| Google Sheets API | RFQ data retrieval and status updates |
+| gspread | Google Sheets integration |
+| OAuth2 | Google service account authentication |
+| Regular Expressions | Supplier email extraction |
+| HTML | Dynamic RFQ email templates |
+| Python COM | COM initialization and management |
 
-Copy these files into it:
-- `email_activity_report.py`
-- `requirements.txt`
+ Workflow
 
-### 2. Install Python packages
-Open Command Prompt and run:
+1. Establish a connection with Microsoft Outlook Desktop.
+2. Initialize the Outlook COM interface.
+3. Authenticate with Google Sheets using service account credentials.
+4. Retrieve RFQ records from the configured worksheet.
+5. Identify records that have not already been marked as processed.
+6. Extract solicitation details and quotation requirements.
+7. Identify manufacturers and their associated supplier email addresses.
+8. Generate customized RFQ email subjects and HTML bodies.
+9. Send individual emails to the identified suppliers.
+10. Update Google Sheets with processing statuses and failed email information.
+11. Generate an execution summary containing total emails sent and errors encountered.
 
-```bat
-cd C:\Automations\OutlookEmailActivity
-py -m pip install -r requirements.txt
+ Google Sheets Structure
+
+The automation expects a worksheet containing RFQ information and manufacturer-specific supplier mappings.
+
+RFQ Information
+
+| Column | Description |
+|---|---|
+| STATUS | RFQ processing status |
+| SOLICITATION # | Solicitation identification number |
+| CLOSE DATE | Solicitation closing date |
+| NSN# | National Stock Number |
+| DESCRIPTION | Item description |
+| QUANTITY | Required quantity |
+| UNIT OF MEASUREMENT | Unit of measurement |
+| REQUIRED DAYS | Expected delivery days |
+| DELIVER TO | Delivery destination |
+| SPECIAL INSTRUCTIONS | Additional requirements |
+
+ Manufacturer & Supplier Information
+
+The application supports up to 6 manufacturer groups, with up to 10 supplier email entries per manufacturer.
+
+| Column Pattern | Description |
+|---|---|
+| MANUFACTURER_1 to MANUFACTURER_6 | Manufacturer names |
+| CAGE-CODE_1 to CAGE-CODE_6 | Manufacturer CAGE codes |
+| PART-NO_1 to PART-NO_6 | Manufacturer part numbers |
+| S1-1 to S6-10 | Manufacturer-specific supplier email entries |
+
+ Dynamic RFQ Email Generation
+
+The application generates customized HTML email bodies containing:
+
+- Solicitation number and closing date.
+- National Stock Number (NSN).
+- Item description.
+- Manufacturer name and part number.
+- Required quantity and unit of measurement.
+- Expected delivery days.
+- Delivery address.
+- Special instructions.
+- End-user information.
+- Structured vendor quotation response template.
+- Company email signature.
+
+Each supplier receives an individually generated RFQ email with manufacturer-specific information.
+
+ Status Tracking
+
+The application tracks RFQ processing using Google Sheets.
+
+| Status | Meaning |
+|---|---|
+| RFQ SENT | All supplier emails for the row were processed successfully |
+| PARTIAL | Some emails were processed successfully while others failed |
+
+Rows already marked as RFQ SENT are skipped during subsequent executions.
+
+Failed supplier email addresses are recorded for further review.
+
+ Installation & Setup
+
+ 1. Clone the Repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/rfq-email-automation.git
+
+cd rfq-email-automation
 ```
 
-If `py` is not recognized, install Python from python.org and select the option to add Python to PATH.
+ 2. Create a Virtual Environment
 
-### 3. Prepare Google Sheets access
-1. In Google Cloud Console, select/create a project.
-2. Enable **Google Sheets API** for the project.
-3. Create a service account and create/download a JSON key.
-4. Save the JSON key on your computer. Recommended filename:
-   `C:\Automations\OutlookEmailActivity\google-service-account.json`
-5. Do not put the JSON file in a public folder or share it.
-6. Open the JSON locally in Notepad and copy the `client_email` value (not the private key).
-7. Open the Google spreadsheet where you want the report.
-8. Share that spreadsheet with the service-account `client_email` as an **Editor**.
-9. Copy the spreadsheet ID from the URL:
-   `https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit`
-10. The worksheet tab will be created automatically if it does not exist. Default tab name: `Email Activity`.
-
-If you already have a valid service-account key that was not exposed, you can use it. Do not reuse a key that was pasted into chat; revoke it first.
-
-### 4. Start the app
-
-```bat
-cd C:\Automations\OutlookEmailActivity
-py email_activity_report.py
+```bash
+python -m venv venv
 ```
 
-In the desktop window:
-1. Select the date in the calendar.
-2. Browse to the service-account JSON file.
-3. Paste the Google spreadsheet ID.
-4. Keep or change the worksheet name.
-5. Click **Search**.
-6. Wait for the scan to finish. A row is appended to Google Sheets.
+Activate the environment:
 
-### 5. Optional: avoid re-entering settings
-Set these environment variables in Windows before launching the app:
+**Windows:**
 
-```bat
-set GOOGLE_SERVICE_ACCOUNT_JSON=C:\Automations\OutlookEmailActivity\google-service-account.json
-set GOOGLE_SHEETS_SPREADSHEET_ID=YOUR_SPREADSHEET_ID
-set GOOGLE_SHEETS_WORKSHEET=Email Activity
-py email_activity_report.py
+```bash
+venv\Scripts\activate
 ```
 
-You can also make a shortcut or `.bat` launcher containing those commands. The app remembers no credentials in a separate config file by default.
+ 3. Install Dependencies
 
-## Google Sheets columns
-- Search Date
-- Mailbox
-- Emails Received
-- Emails Sent
-- Folders Scanned
-- Mail Items Examined
-- Stores Scanned
-- Store Names
-- Outlook Profile SMTP
-- Search Timestamp
-- Status
-- Notes
+```bash
+pip install pywin32 gspread oauth2client psutil
+```
 
-## Scope and counting notes
-- The scan starts at the root folder of each store shown in Outlook's profile. This includes attached PST archives when Outlook exposes them as stores.
-- It cannot scan archive files that are not attached/open in the Outlook profile, inaccessible folders, or mailboxes you do not have permission to read.
-- Outlook COM date fields use the computer's local Outlook time zone.
-- The code classifies a message as sent when its SentOn date matches and the sender matches the current Outlook profile's SMTP address, or the folder is clearly a Sent Items/Sent Mail folder. It classifies received messages using ReceivedTime, excluding messages identified as sent.
-- If Outlook's profile SMTP address cannot be resolved, or messages are sent from aliases/shared mailboxes, classification may be imperfect. Review the profile address and any warnings shown in the app.
-- The report counts mail items found in folders. Copies of the same message stored as separate items in multiple folders may be counted more than once.
-- Drafts are not counted as sent mail just because they exist in Drafts. The app does not send, move, delete, or edit messages.
-- First run may be slow if the Outlook profile has a large mailbox or many archive files.
-- This version reports the mailbox label requested (`rfq2@prudent-techco.com`) while scanning all stores in the active Outlook profile. Make sure that profile and its stores are the intended ones.
+Note: `psutil` is optional because the application includes a Windows task-list fallback.
 
-## Troubleshooting
-- **No Outlook interface / COM error:** use classic Outlook desktop, open it once, and confirm the target profile is configured.
-- **Google API permission error:** confirm Sheets API is enabled and the spreadsheet is shared with the service-account email as Editor.
-- **Spreadsheet not found:** verify the spreadsheet ID, not the full URL, is entered.
-- **No archive mail counted:** in Outlook, use File > Account Settings / Data Files to confirm the archive PST is attached and visible in the folder pane, then restart the app.
-- **Unexpected counts:** test one known date and inspect the app's warning notes. Alias/shared mailbox handling and duplicate copied messages can affect totals.
+ 4. Configure Google Sheets
+
+Create a Google Cloud project and:
+
+1. Enable Google Sheets API.
+2. Enable Google Drive API.
+3. Create a Google service account.
+4. Download the service account JSON credentials.
+5. Share the target Google Spreadsheet with the service account email.
+
+ 5. Configure Application Settings
+
+Update the Google Sheets configuration in the Python script:
+
+```python
+GOOGLE_SHEETS_CONFIG = {
+    'credentials_file': 'credentials.json',
+    'spreadsheet_name': 'RFQ_SEND_SHEET',
+    'worksheet_name': 'RFQ'
+}
+```
+
+Replace the configuration values with your actual settings.
+
+ Usage
+
+Run the application:
+
+```bash
+python "RFQ AUTOMATION.py"
+```
+
+Before execution:
+
+- Ensure Microsoft Outlook Desktop is installed and configured.
+- Ensure Outlook is accessible through COM automation.
+- Verify Google Sheets API credentials.
+- Verify the RFQ worksheet structure.
+- Confirm supplier email addresses are valid.
+
+The application requests confirmation before starting the automation.
+
+**Important:** This application sends emails directly through Outlook. It does not simply save drafts.
+
+ Security
+
+- Never upload Google service account credentials.
+- Never commit passwords, API keys, or sensitive configuration files.
+- Review embedded email signatures and organizational information before publishing.
+- Use `.gitignore` to exclude credentials and other sensitive files.
+
+ Requirements
+
+- Windows operating system.
+- Python 3.9+.
+- Microsoft Outlook Desktop with COM automation support.
+- Google Cloud service account.
+- Google Sheets API and Google Drive API access.
+- Configured RFQ Google Spreadsheet.
+
+ Author
+
+Developed using Python, Outlook COM automation, and Google Sheets API to streamline supplier RFQ distribution and communication workflows.
